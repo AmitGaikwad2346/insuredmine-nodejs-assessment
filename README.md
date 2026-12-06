@@ -31,66 +31,89 @@ A Node.js and Express backend application for importing insurance policy data fr
 ## Project Structure
 
 ```text
-insuredmine-assessment/
+insuredmine-nodejs-assessment/
 │
 ├── config/
 │   └── db.js
 │
 ├── controllers/
-│   ├── upload.controller.js
+│   ├── policyAggregation.controller.js
 │   ├── policySearch.controller.js
-│   └── scheduledMessage.controller.js
+│   ├── scheduledMessage.controller.js
+│   └── upload.controller.js
 │
 ├── middlewares/
 │   └── fileUpload.middleware.js
 │
 ├── models/
 │   ├── agent.model.js
-│   ├── user.model.js
-│   ├── userAccount.model.js
-│   ├── lob.model.js
 │   ├── carrier.model.js
+│   ├── lob.model.js
+│   ├── message.model.js
 │   ├── policy.model.js
 │   ├── scheduledMessage.model.js
-│   └── message.model.js
+│   ├── user.model.js
+│   └── userAccount.model.js
 │
 ├── monitoring/
 │   └── cpuMonitor.js
 │
 ├── routes/
-│   ├── upload.routes.js
 │   ├── policySearch.routes.js
-│   └── scheduledMessage.routes.js
+│   ├── scheduledMessage.routes.js
+│   └── upload.routes.js
 │
 ├── scripts/
-│   └── create-indexes.js
+│   ├── create-indexes.js
+│   ├── test-data-transform.js
+│   ├── test-date-validation.js
+│   ├── test-entity-resolution.js
+│   ├── test-import-validation.js
+│   ├── test-model-validation.js
+│   └── test-worker-error.js
 │
 ├── services/
+│   ├── dataTransform.service.js
+│   ├── entityResolution.service.js
+│   ├── fileParser.service.js
+│   ├── importPipeline.service.js
+│   ├── messageScheduler.service.js
+│   ├── policyAggregation.service.js
 │   ├── policyImport.service.js
 │   ├── policySearch.service.js
-│   └── messageScheduler.service.js
+│   └── worker.service.js
+│
+├── uploads/
+│   └── .gitkeep
+│
+├── validators/
+│   └── import.validator.js
 │
 ├── workers/
 │   └── import.worker.js
 │
-├── uploads/
-│
 ├── app.js
 ├── server.js
 ├── package.json
+├── package-lock.json
 ├── .env.example
+├── .gitignore
 └── README.md
 ```
 
-_The structure above describes the main application files; supporting files may also exist in the project._
-
 ## Installation and Setup
+
+### Prerequisites
+
+- Node.js
+- npm
+- MongoDB (local installation or MongoDB connection URI)
 
 ### 1. Clone the repository
 
 ```bash
-git clone <your-github-repository-url>
-cd insuredmine-assessment
+git clone https://github.com/AmitGaikwad2346/insuredmine-nodejs-assessment.git
+cd insuredmine-nodejs-assessment
 ```
 
 ### 2. Install dependencies
@@ -142,13 +165,15 @@ The server runs at:
 http://localhost:3000
 ```
 
-Health check:
+### Health Check
+
+**Endpoint:**
 
 ```http
 GET http://localhost:3000/health
 ```
 
-Expected response:
+**Expected response:**
 
 ```json
 {
@@ -199,7 +224,13 @@ Upload a supported CSV or XLSX file to import insurance data into MongoDB using 
 
 The application processes the uploaded file, validates the records, resolves related entities, and imports policy records into MongoDB.
 
-The response includes import information such as total rows, valid rows, invalid rows, inserted policies, and existing policies.
+The response includes import information such as:
+
+- Total rows
+- Valid rows
+- Invalid rows
+- Inserted policies
+- Existing policies
 
 **Supported formats:** `.csv`, `.xlsx`
 
@@ -351,35 +382,40 @@ CPU_THRESHOLD=70
 
 The monitor checks CPU utilization at regular intervals. If the configured threshold is exceeded for three consecutive readings, the application initiates a graceful shutdown.
 
-The shutdown process stops the message scheduler, closes the HTTP server, disconnects MongoDB, and exits the process.
+The shutdown process:
+
+1. Stops the message scheduler.
+2. Closes the HTTP server.
+3. Disconnects MongoDB.
+4. Exits the process.
 
 PM2 can be used to restart the application after the process exits.
 
-**Start using PM2:**
+### Start using PM2
 
 ```bash
 npx pm2 start server.js --name insuredmine-assessment
 ```
 
-**Check process status:**
+### Check process status
 
 ```bash
 npx pm2 status
 ```
 
-**View logs:**
+### View logs
 
 ```bash
 npx pm2 logs insuredmine-assessment
 ```
 
-**Restart the application:**
+### Restart the application
 
 ```bash
 npx pm2 restart insuredmine-assessment
 ```
 
-**Stop the application:**
+### Stop the application
 
 ```bash
 npx pm2 stop insuredmine-assessment
@@ -387,9 +423,13 @@ npx pm2 stop insuredmine-assessment
 
 **CPU monitoring test:** The shutdown and restart flow was manually verified by temporarily lowering the CPU threshold to trigger the condition. The configured threshold was then restored to 70%. This verifies the threshold-triggered restart workflow; it does not represent a measured test at an actual 70% CPU load.
 
+---
+
 ## Testing and Verification
 
 The implemented APIs and workflows were manually tested using Insomnia, MongoDB, and PM2.
+
+### Functional verification
 
 Verification included:
 
@@ -406,7 +446,41 @@ Verification included:
 
 The sample insurance dataset contained 1,198 valid rows during import verification.
 
-No automated Mocha/Chai test suite is currently included.
+### Automated script-based checks
+
+The repository includes the following standalone test scripts:
+
+| Script                      | Purpose                                          |
+| --------------------------- | ------------------------------------------------ |
+| `test-data-transform.js`    | Verifies data transformation and normalization   |
+| `test-date-validation.js`   | Verifies valid and invalid date handling         |
+| `test-import-validation.js` | Verifies import record validation                |
+| `test-model-validation.js`  | Verifies Mongoose model validation               |
+| `test-worker-error.js`      | Verifies Worker Thread error handling            |
+| `test-entity-resolution.js` | Verifies entity resolution and conflict handling |
+
+**Run individual scripts:**
+
+```bash
+node scripts/test-data-transform.js
+node scripts/test-date-validation.js
+node scripts/test-import-validation.js
+node scripts/test-model-validation.js
+node scripts/test-worker-error.js
+node scripts/test-entity-resolution.js
+```
+
+**Run all six scripts together (Windows CMD):**
+
+```cmd
+node scripts\test-data-transform.js && node scripts\test-date-validation.js && node scripts\test-import-validation.js && node scripts\test-model-validation.js && node scripts\test-worker-error.js && node scripts\test-entity-resolution.js
+```
+
+All six scripts were executed successfully during development verification.
+
+**Testing note:** These are standalone Node.js test scripts. A formal automated Mocha/Chai test suite is not currently included.
+
+---
 
 ## Design Decisions
 
@@ -423,3 +497,6 @@ No automated Mocha/Chai test suite is currently included.
 **Amit Gaikwad**
 
 Node.js Backend Developer
+
+**GitHub Repository:**  
+https://github.com/AmitGaikwad2346/insuredmine-nodejs-assessment
